@@ -55,6 +55,8 @@ Use the existing plugin layout unless there is a strong reason not to:
 
 ## Tests
 
+Run plugin tests with **PHP 8.4**. Newer PHP versions add deprecation notices for code core still uses (PHP 8.5 deprecates `setAccessible()`, which `BaseHooks` calls on every hook), and tests that check output or the error log then fail. Don't change core to silence them.
+
 Plugin tests are standalone scripts (`php tests/XTest.php`): no bootstrap, no MySQL, no APCu. They must still run the **real** core and plugin code they depend on; a copy in a fake keeps passing when the real code changes (a copied `PageDb::replace_calced_values()` kept the old escaping, a copied registry snapshot hid that versions are compared by hash and config).
 
 - Never copy production logic (core or plugin) into a fake, stub or stand-in. Logic is anything that decides: escaping, interpolation, validation, normalizing, hashing, building descriptors or snapshots, getters over state.
