@@ -55,6 +55,9 @@ class AjaxRefreshEvents extends BaseAjax
         }
 
         if (!empty($event_ids)) {
+            // Events come from background processes (CLI workers) whose writes never reach this
+            // server's APCu: drop the cached user input so the refreshed sections read the new data.
+            $this->db->clear_cache($this->db->get_cache()::CACHE_TYPE_USER_INPUT);
             $placeholders = implode(',', array_fill(0, count($event_ids), '?'));
             $this->db->query_db(
                 "UPDATE refresh_events SET consumed = 1 WHERE id IN ($placeholders)",

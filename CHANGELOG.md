@@ -4,6 +4,7 @@
    - Same placeholders as before (`{{name}}`, `{{{{name}}}}` → `{{value}}`, unknown names stay). A placeholder that a user typed into a form value is no longer resolved.
    - Only form-action configs change; every other interpolation (`PageDb::replace_calced_values()`) is untouched.
    - For developers: `UserInput::check_config()` uses the new `UserInput::interpolate_action_config()`. No database change.
+ - **Sections refreshed by a refresh event showed old data.** Refresh events are written by background processes (e.g. an LLM script that finished); the page reloaded the section, but the server still answered from its user-input cache, which the background process cannot clear. The refresh check now clears the user-input cache when it hands out events, so a refreshed list shows the new result (e.g. a new badge) without a manual reload. No database change.
 
 # v7.14.0
 ### New Feature
