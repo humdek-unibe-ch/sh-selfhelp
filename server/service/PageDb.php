@@ -23,6 +23,27 @@ class PageDb extends BaseDb
      */
     const INTERPOLATION_MARKS = array('{' => "\u{E000}", '}' => "\u{E001}", '@' => "\u{E002}");
 
+    /**
+     * The characters (and their stand-ins) that are Markdown or placeholder
+     * syntax, as HTML entities. See get_html_value().
+     */
+    const PLAIN_TEXT_ENTITIES = array(
+        '\\' => '&#92;', '`' => '&#96;', '*' => '&#42;', '_' => '&#95;', '~' => '&#126;', '|' => '&#124;',
+        '[' => '&#91;', ']' => '&#93;', '(' => '&#40;', ')' => '&#41;', '!' => '&#33;',
+        '{' => '&#123;', '}' => '&#125;', '@' => '&#64;',
+        "\u{E000}" => '&#123;', "\u{E001}" => '&#125;', "\u{E002}" => '&#64;'
+    );
+
+    /**
+     * The tags `{{name|safe_html}}` keeps (what a rich text editor writes).
+     * Every attribute is removed, except the href of a link. See get_safe_html().
+     */
+    const SAFE_HTML_TAGS = array(
+        'p', 'br', 'hr', 'div', 'span', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'b', 'em', 'i', 'u', 's',
+        'sub', 'sup', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li', 'a',
+        'table', 'thead', 'tbody', 'tr', 'th', 'td'
+    );
+
     /* Private Properties *****************************************************/
 
     /**
@@ -895,7 +916,91 @@ class PageDb extends BaseDb
     }
 
     /**
-     * Replace the calculated values
+     * Turn a value into HTML that shows it as plain text: HTML, inline Markdown
+     * (links, images, emphasis, code) and placeholders in it have no effect.
+     * Used for `{{name|html}}`.
+     *
+     * @param string $value
+     *  The value as entered.
+     * @retval string
+     *  The escaped value, for HTML text and quoted HTML attributes.
+     */
+    private function get_html_value($value)
+    {
+        return strtr(htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), self::PLAIN_TEXT_ENTITIES);
+    }
+
+    /**
+     * Keep only harmless formatting of an HTML value. Used for
+     * `{{name|safe_html}}`. The result is written new instead of removing bad
+     * parts: only the tags of SAFE_HTML_TAGS are written, without their
+     * attributes, and everything else is escaped text. So input that is parsed
+     * in an unexpected way is shown as text and never becomes active.
+     *
+     * @param string $value
+     *  The HTML as entered.
+     * @retval string
+     *  HTML with allowed tags only; every opened tag is closed.
+     */
+    private function get_safe_html($value)
+    {
+        // comments, and elements whose content is not text for a reader
+        $value = preg_replace('~<!--.*?(?:-->|\z)|<(script|style|iframe|object|svg|math|template|noscript|textarea|title)\b.*?(?:</\1\s*>|\z)~is', '', $value);
+        $parts = $value === null ? false : preg_split(
+            '~<(/?)([a-z][a-z0-9]*+)((?:"[^"]*+"|\'[^\']*+\'|[^\'">])*+)>~i',
+            $value,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE
+        );
+        if ($parts === false) {
+            return '';
+        }
+        $html = '';
+        $open = array();
+        // $parts: text, then "/" or "", tag name, attributes, text, ...
+        for ($i = 0; $i < count($parts); $i += 4) {
+            $html .= $this->get_html_value(html_entity_decode($parts[$i], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if (!isset($parts[$i + 2])) {
+                break;
+            }
+            $tag = strtolower($parts[$i + 2]);
+            if (!in_array($tag, self::SAFE_HTML_TAGS, true)) {
+                continue;
+            }
+            if ($tag === 'br' || $tag === 'hr') {
+                $html .= '<' . $tag . '>';
+            } elseif ($parts[$i + 1] === '/') {
+                // an end tag without its start tag would close an element of the page
+                if (in_array($tag, $open, true)) {
+                    do {
+                        $closed = array_pop($open);
+                        $html .= '</' . $closed . '>';
+                    } while ($closed !== $tag);
+                }
+            } else {
+                $href = '';
+                if ($tag === 'a' && preg_match('~\shref\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\']+))~i', $parts[$i + 3], $m)) {
+                    $url = trim(html_entity_decode(end($m), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    if (preg_match('~^(?:https?://|mailto:)~i', $url)) {
+                        $href = ' href="' . $this->get_html_value($url) . '" target="_blank" rel="noopener noreferrer"';
+                    }
+                }
+                $html .= '<' . $tag . $href . '>';
+                $open[] = $tag;
+            }
+        }
+        while ($open) {
+            $html .= '</' . array_pop($open) . '>';
+        }
+        return $html;
+    }
+
+    /**
+     * Replace the calculated values. `{{name}}` becomes the value;
+     * `{{name|html}}` becomes the value escaped for HTML, for text entered by
+     * users that is shown in a field with HTML (e.g. markdown);
+     * `{{name|safe_html}}` keeps the formatting of an HTML value (e.g. of a
+     * rich text editor) and removes everything that could run.
      * @param string or array $field_content
      * The value of the field contetn
      * @param array $calc_formula_values
@@ -903,7 +1008,7 @@ class PageDb extends BaseDb
      * @param bool $escape_controls
      * Escape newlines/control chars of string values as \n, \t, \uXXXX so the
      * result stays a valid JSON string literal, and add slashes to the values.
-     * Pass false for Markdown: the values are inserted as they are (real
+     * Pass false for Markdown and plain text: the values are inserted as they are (real
      * newlines, no backslash before quotes). Array content is always escaped.
      * @return string or array
      * Return the modified value of the field_content
@@ -948,6 +1053,21 @@ class PageDb extends BaseDb
         };
         try {
             foreach ($calc_formula_values as $var => $var_value) {
+                foreach (array('html', 'safe_html') as $format) {
+                    $html_placeholder = '{{' . $var . '|' . $format . '}}';
+                    if (strpos($field_content, $html_placeholder) === false) {
+                        continue;
+                    }
+                    $html_value = is_array($var_value)
+                        ? json_encode($var_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                        : trim($var_value ?? '');
+                    $html_value = $format === 'html' ? $this->get_html_value($html_value) : $this->get_safe_html($html_value);
+                    if ($escape_controls) {
+                        // the field may be JSON text: escape like a JSON string, without the outer quotes
+                        $html_value = substr(json_encode($html_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), 1, -1);
+                    }
+                    $field_content = str_replace($html_placeholder, $html_value, $field_content);
+                }
                 if (is_array($var_value)) {
                     $field_content = preg_replace('#\{\{' . $var . '\}\}#s', $to_replacement(json_encode($var_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), $field_content);
                 } else if ($var) {

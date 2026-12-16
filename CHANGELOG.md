@@ -13,6 +13,11 @@
  - **Textareas filled with `{{...}}` contained backslashes and `\n`.** With `{{answer}}` as `value` of a `textarea` (e.g. a hidden field that passes an answer on), `"Good tour"` was shown and saved as `\"Good tour\"` and a line break as the two characters `\n`. The value is now filled in as entered.
    - Only the `value` of `textarea` changes. A `value` that is JSON text itself (starts with `[` or `{`, e.g. `{"a": "{{name}}"}`) keeps the escaping. `input` is unchanged.
    - Values that are already saved are not changed. No database change.
+ - **Security: `{{name|html}}` shows a value as plain text.** A value in a markdown field is inserted as it is, so HTML or a script that a user typed into a form ran in the browser of whoever opened the page. With `|html` the value is escaped: HTML, Markdown links, images and emphasis, and placeholders in it are shown as typed.
+   - Use it for every value entered by users in fields with HTML or Markdown: `<p>{{answer|html}}</p>`, `<img src="{{file|html}}">`. Not inside a `<script>`.
+   - `{{name|safe_html}}` is for values that are meant to be HTML (a rich text editor, a feedback text): paragraphs, headings, lists, bold, tables and `http(s)`/`mailto` links stay; scripts, styles, images, other tags and all other attributes are removed, and open tags are closed.
+   - `{{name}}` works as before: existing pages are only protected after `|html` or `|safe_html` is added to their placeholders.
+   - Not available in form-action configs.
 
 # v7.14.0
 ### New Feature
