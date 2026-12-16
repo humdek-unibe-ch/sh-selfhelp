@@ -941,10 +941,10 @@ class PageDb extends BaseDb
                 return '';
             }
         }, $field_content);
-        // Markdown values are inserted as they are. $ and \ are masked so
-        // preg_replace() does not treat $1 as a backreference.
+        // $ is masked: preg_replace() would read $1 in a value as a reference. \ is masked too
+        // without escaping; with escaping addslashes() has already doubled it.
         $to_replacement = static function ($value) use ($escape_controls) {
-            return $escape_controls ? addslashes($value) : addcslashes($value, '\\$');
+            return $escape_controls ? str_replace('$', '\\$', addslashes($value)) : addcslashes($value, '\\$');
         };
         try {
             foreach ($calc_formula_values as $var => $var_value) {
