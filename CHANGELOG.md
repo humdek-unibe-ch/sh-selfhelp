@@ -18,6 +18,7 @@
    - `{{name|safe_html}}` is for values that are meant to be HTML (a rich text editor, a feedback text): paragraphs, headings, lists, bold, tables and `http(s)`/`mailto` links stay; scripts, styles, images, other tags and all other attributes are removed, and open tags are closed.
    - `{{name}}` works as before: existing pages are only protected after `|html` or `|safe_html` is added to their placeholders.
    - Not available in form-action configs.
+ - **Security: values of `input` and `textarea` are escaped in the page.** A stored value with a quote or `</textarea>` could leave the field and run as HTML. The value shown and submitted is the same; a value with a double quote is no longer cut off in an `input`. No database change.
 
 # v7.14.0
 ### New Feature
