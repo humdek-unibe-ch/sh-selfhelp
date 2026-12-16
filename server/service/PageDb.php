@@ -902,8 +902,9 @@ class PageDb extends BaseDb
      * the calculated variables with their value
      * @param bool $escape_controls
      * Escape newlines/control chars of string values as \n, \t, \uXXXX so the
-     * result stays a valid JSON string literal. Pass false for Markdown, where
-     * real newlines are needed for headings and lists. Array content is always escaped.
+     * result stays a valid JSON string literal, and add slashes to the values.
+     * Pass false for Markdown: the values are inserted as they are (real
+     * newlines, no backslash before quotes). Array content is always escaped.
      * @return string or array
      * Return the modified value of the field_content
      */
@@ -914,7 +915,8 @@ class PageDb extends BaseDb
             $is_array = true;
             $field_content = json_encode($field_content);
         }
-        $field_content = preg_replace_callback('~{{({{)?(.*?)(}})?}}~s', function ($m) use ($calc_formula_values) {
+        $escape_controls = $escape_controls || $is_array;
+        $field_content = preg_replace_callback('~{{({{)?(.*?)(}})?}}~s', function ($m) use ($calc_formula_values, $escape_controls) {
             // Extracting the variable name
             $res = trim(isset($m[2]) ? $m[2] : '');
 
@@ -925,7 +927,7 @@ class PageDb extends BaseDb
                     // Check if the match has exactly four curly braces
                     if (isset($m[1]) && isset($m[3])) {
                         // Return the value of the variable enclosed with double curly braces
-                        return '{{' . addslashes($calc_formula_values[$res]) . '}}';
+                        return '{{' . ($escape_controls ? addslashes($calc_formula_values[$res]) : $calc_formula_values[$res]) . '}}';
                     } else {
                         // Return the original pattern if the match doesn't have exactly four curly braces
                         return $m[0];
@@ -939,11 +941,15 @@ class PageDb extends BaseDb
                 return '';
             }
         }, $field_content);
-        $escape_controls = $escape_controls || $is_array;
+        // Markdown values are inserted as they are. $ and \ are masked so
+        // preg_replace() does not treat $1 as a backreference.
+        $to_replacement = static function ($value) use ($escape_controls) {
+            return $escape_controls ? addslashes($value) : addcslashes($value, '\\$');
+        };
         try {
             foreach ($calc_formula_values as $var => $var_value) {
                 if (is_array($var_value)) {
-                    $field_content = preg_replace('#\{\{' . $var . '\}\}#s', addslashes(json_encode($var_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), $field_content);
+                    $field_content = preg_replace('#\{\{' . $var . '\}\}#s', $to_replacement(json_encode($var_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), $field_content);
                 } else if ($var) {
                     if ($var_value !== null) {
                         $var_value = trim($var_value);
@@ -961,7 +967,7 @@ class PageDb extends BaseDb
                             );
                         }
                     }
-                    $field_content = preg_replace('#\{\{' . preg_quote($var, '#') . '\}\}#s', addslashes($var_value ?? ''), $field_content);
+                    $field_content = preg_replace('#\{\{' . preg_quote($var, '#') . '\}\}#s', $to_replacement($var_value ?? ''), $field_content);
                 }
             }
         } catch (\Throwable $th) {

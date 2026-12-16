@@ -5,6 +5,10 @@
    - Only form-action configs change; every other interpolation (`PageDb::replace_calced_values()`) is untouched.
    - For developers: `UserInput::check_config()` uses the new `UserInput::interpolate_action_config()`. No database change.
  - **Sections refreshed by a refresh event showed old data.** Refresh events are written by background processes (e.g. an LLM script that finished); the page reloaded the section, but the server still answered from its user-input cache, which the background process cannot clear. The refresh check now clears the user-input cache when it hands out events, so a refreshed list shows the new result (e.g. a new badge) without a manual reload. No database change.
+ - **Quotes in `{{...}}` values showed a backslash in markdown.** An answer like `"Good tour"` or `It's` was shown as `\"Good tour\"` / `It\'s` in `markdown` and `markdown-inline` fields. The values are now inserted as they are; `$1`, `$12` in a value no longer disappear.
+   - Only markdown fields change (for `textarea` see below). All other fields (`json`, SurveyJS, `data_config`, conditions, ...) and direct calls of `PageDb::replace_calced_values()` keep the escaping.
+   - Check custom JavaScript written inside a markdown field (`var a = "{{name}}"`): a quote in the value is no longer escaped there.
+   - For developers: `PageDb::replace_calced_values()` with `$escape_controls = false` no longer adds slashes. No database change.
 
 # v7.14.0
 ### New Feature
