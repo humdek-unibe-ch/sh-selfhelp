@@ -288,12 +288,72 @@ class UserInput
             }
         }
 
-        $config = $this->db->replace_calced_values($config, $form_values); //replace {{vars}}
+        $config = $this->interpolate_action_config($config, $form_values); //replace {{vars}}
 
         return array(
             "result" => $result,
             "config" => $config
         );
+    }
+
+    /**
+     * Replace the {{name}} placeholders in the string values of an action
+     * config with the submitted form values.
+     *
+     * check_config() gets the config as JSON text (view_formActions) and its
+     * caller decodes the result. The text is decoded here, a value is put into
+     * its decoded string as it is (it is never SQL or JSON text there, so it
+     * needs no escaping) and the config is encoded to JSON text again.
+     * PageDb::replace_calced_values(), used before, inserted the values into
+     * the JSON text with addslashes(); an apostrophe (`\'` is not valid JSON)
+     * made the whole config invalid and the action did not run.
+     *
+     * Same placeholders as there: `{{name}}` becomes the value, `{{{{name}}}}`
+     * becomes `{{value}}`, an unknown name is kept, an array value is inserted
+     * as JSON, null as an empty string, other values trimmed. Unlike there, a
+     * placeholder typed into a form value is not resolved again (one pass per
+     * string).
+     *
+     * @param string|array $config
+     *  The action config: JSON text or decoded.
+     * @param array $values
+     *  The form values: name => value.
+     * @retval string|array
+     *  The config with the placeholders replaced, in the type it came in.
+     *  JSON text that does not decode to an array is returned unchanged.
+     */
+    private function interpolate_action_config($config, $values)
+    {
+        $is_json = is_string($config);
+        $decoded = $is_json ? json_decode($config, true) : $config;
+        if (!is_array($decoded) || !is_array($values) || $values === array()) {
+            return $config;
+        }
+        array_walk_recursive($decoded, function (&$item) use ($values) {
+            if (!is_string($item) || strpos($item, '{{') === false) {
+                return;
+            }
+            $item = preg_replace_callback('~{{({{)?(.*?)(}})?}}~s', function ($m) use ($values) {
+                $name = trim($m[2]);
+                if ($name === '') {
+                    return '';
+                }
+                if (!array_key_exists($name, $values)) {
+                    return $m[0];
+                }
+                $value = $values[$name];
+                if (is_array($value)) {
+                    $value = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                } else {
+                    $value = $value === null ? '' : trim((string)$value);
+                }
+                $outer = ($m[1] ?? '') !== '';
+                $inner = ($m[3] ?? '') !== '';
+                // braces that are not part of the placeholder stay, as in replace_calced_values()
+                return ($outer ? '{{' : '') . $value . ($inner ? '}}' : '');
+            }, $item);
+        });
+        return $is_json ? json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : $decoded;
     }
 
     /**

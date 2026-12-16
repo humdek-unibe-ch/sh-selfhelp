@@ -1,3 +1,10 @@
+# v7.14.1
+### Bug Fix
+ - **Form actions with an apostrophe in a form value did not run.** A form action puts form values into its config (`{{email_body}}` in an e-mail body, a subject, a recipient). An apostrophe in such a value (`1h41'`, `O'Brien`) emptied the whole config, so no job was scheduled. The values are now put into the decoded config as they are: apostrophes, quotes, backslashes and line breaks arrive unchanged.
+   - Same placeholders as before (`{{name}}`, `{{{{name}}}}` → `{{value}}`, unknown names stay). A placeholder that a user typed into a form value is no longer resolved.
+   - Only form-action configs change; every other interpolation (`PageDb::replace_calced_values()`) is untouched.
+   - For developers: `UserInput::check_config()` uses the new `UserInput::interpolate_action_config()`. No database change.
+
 # v7.14.0
 ### New Feature
  - **CMS Preferences: landing pages for logged-in users and guests, and the page after login.**
