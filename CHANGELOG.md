@@ -10,6 +10,9 @@
    - Check custom JavaScript written inside a markdown field (`var a = "{{name}}"`): a quote in the value is no longer escaped there.
    - For developers: `PageDb::replace_calced_values()` with `$escape_controls = false` no longer adds slashes. No database change.
  - **`$1`, `$12` in a `{{...}}` value disappeared in all other fields too.** `CHF $12` became `CHF `. The `$` now stays in every field. No database change.
+ - **Textareas filled with `{{...}}` contained backslashes and `\n`.** With `{{answer}}` as `value` of a `textarea` (e.g. a hidden field that passes an answer on), `"Good tour"` was shown and saved as `\"Good tour\"` and a line break as the two characters `\n`. The value is now filled in as entered.
+   - Only the `value` of `textarea` changes. A `value` that is JSON text itself (starts with `[` or `{`, e.g. `{"a": "{{name}}"}`) keeps the escaping. `input` is unchanged.
+   - Values that are already saved are not changed. No database change.
 
 # v7.14.0
 ### New Feature

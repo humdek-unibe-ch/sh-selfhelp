@@ -389,6 +389,12 @@ class StyleModel extends BaseModel implements IStyleModel
         // Markdown needs real newlines in multi-line values; every other field type keeps
         // the JSON-safe escaping (SurveyJS, JSON Mapper, code, ...).
         $escape_controls = !in_array($field['type'] ?? '', array('markdown', 'markdown-inline'), true);
+        // The value of a textarea is plain text and is submitted as it is. A value that is
+        // JSON text itself ({"a": "{{name}}"}) keeps the escaping.
+        if ($field_key === 'content' && ($field['style'] ?? '') === 'textarea' && ($field['name'] ?? '') === 'value'
+                && !preg_match('~^\s*(?:\[|\{(?!\{))~', (string)$field[$field_key])) {
+            $escape_controls = false;
+        }
         if ($this->entry_record) {
             //adjust entry value; the marks keep the entered text out of the passes below
             $field[$field_key] = $this->get_entry_value($this->entry_record, $field[$field_key], true, $escape_controls);
