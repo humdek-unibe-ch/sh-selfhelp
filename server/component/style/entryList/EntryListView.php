@@ -19,6 +19,16 @@ class EntryListView extends StyleView
      */
     private $load_as_table;
 
+    /**
+     * Default DataTables page length for the table layout.
+     */
+    private $page_length;
+
+    /**
+     * Comma-separated DataTables page-length choices.
+     */
+    private $page_length_menu;
+
     /* Constructors ***********************************************************/
 
     /**
@@ -30,10 +40,74 @@ class EntryListView extends StyleView
     public function __construct($model)
     {
         parent::__construct($model);
-        $this->load_as_table = $this->model->get_db_field("load_as_table", false);        
+        $this->load_as_table = $this->model->get_db_field("load_as_table", false);
+        $this->page_length_menu = $this->parse_page_length_menu(
+            $this->model->get_db_field("page_length_menu", "10,25,50,100")
+        );
+        $this->page_length = $this->parse_page_length(
+            $this->model->get_db_field("page_length", "10"),
+            $this->page_length_menu
+        );
+        if (!in_array($this->page_length, $this->page_length_menu, true)) {
+            $this->page_length_menu[] = $this->page_length;
+        }
     }
 
     /* Private Methods ********************************************************/
+
+    /**
+     * Parse the CMS page-length menu. Invalid tokens are skipped.
+     * Empty or unusable input falls back to the DataTables default menu.
+     *
+     * @param mixed $raw
+     * @return int[]
+     */
+    private function parse_page_length_menu($raw)
+    {
+        $parts = preg_split('/[\s,;]+/', trim((string)$raw));
+        $menu = array();
+        if (is_array($parts)) {
+            foreach ($parts as $part) {
+                if ($part === '') {
+                    continue;
+                }
+                if (!preg_match('/^[0-9]+$/', $part)) {
+                    continue;
+                }
+                $n = intval($part);
+                if ($n > 0 && $n <= 1000 && !in_array($n, $menu, true)) {
+                    $menu[] = $n;
+                }
+            }
+        }
+        if (!$menu) {
+            return array(10, 25, 50, 100);
+        }
+        return $menu;
+    }
+
+    /**
+     * Parse the CMS default page length. Falls back to 10, or to the first
+     * menu value when 10 is not in the menu and the configured value is invalid.
+     *
+     * @param mixed $raw
+     * @param int[] $menu
+     * @return int
+     */
+    private function parse_page_length($raw, $menu)
+    {
+        $raw = trim((string)$raw);
+        if (preg_match('/^[0-9]+$/', $raw)) {
+            $n = intval($raw);
+            if ($n > 0 && $n <= 1000) {
+                return $n;
+            }
+        }
+        if (in_array(10, $menu, true)) {
+            return 10;
+        }
+        return isset($menu[0]) ? intval($menu[0]) : 10;
+    }
 
     /**
      * Render the list.
