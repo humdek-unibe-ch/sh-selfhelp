@@ -10,6 +10,12 @@
    - `src`, `alt`, `title`, caption, and the download name are escaped.
    - Existing image sections keep their current look until the new fields are enabled.
    - Database change: run `47_update_v7.14.0_v7.15.0.sql`, then clear the cache (Admin → Cache → clear all). Run gulp so the production bundle includes the image viewer script and styles.
+ - **`entryList`: CMS page length for the table pagination.**
+   - New fields `page_length` (default 10) and `page_length_menu` (default `10,25,50,100`). They apply when `load_as_table` is on and the CSS class `dt-bPaginate` is set.
+   - Set `page_length_menu` to e.g. `10,50,100` and `page_length` to the option that should be selected when the list opens.
+   - Changing the page size in the list is kept for the rest of the browser tab session, so leaving the page and coming back restores that choice. A new tab starts from the CMS default.
+   - Existing lists keep the previous DataTables menu until these fields are changed.
+   - Database change: included in `47_update_v7.14.0_v7.15.0.sql`. If that script already ran before these fields were added, run it again, then clear the cache (Admin → Cache → clear all). Run gulp so the production bundle includes the list script.
 
 # v7.14.1
 ### Bug Fix
