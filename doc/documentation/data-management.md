@@ -458,9 +458,13 @@ Display uploaded images:
 
 ```
 image
-├── source: {{profile.photo}}
+├── img_src: {{profile.photo}}
 ├── alt: Profile Photo
+├── open_in_viewer: 1
+├── allow_download: 1
 ```
+
+`img_src` accepts an asset file name, an `http(s)` URL, a site path, or a page link such as `?file_path=upload/...`. In a `loop` over survey file answers, set `img_src` to `{{content}}` and `title` to `{{name}}`. Turn on `open_in_viewer` and `allow_download` when the reader should inspect or save the original file.
 
 ---
 

@@ -168,7 +168,7 @@ Images, video, and audio
 
 | Component | Purpose |
 |-----------|---------|
-| `image` | Image display |
+| `image` | Image display. Optional viewer, download, and caption. In the viewer, click the image to show its real size, click again to fit. `img_src` may be an asset name, an `http(s)` URL, a site path, or a page link such as `?file_path=upload/...` |
 | `figure` | Image with caption |
 | `video` | Video player |
 | `audio` | Audio player |
