@@ -160,7 +160,7 @@ Present data from the database
 | `table` | Data table |
 | `showUserInput` | Display saved data |
 | `dataContainer` | Data-bound container |
-| `entryList` | List of data entries |
+| `entryList` | List of data entries. With `load_as_table` and `dt-bPaginate`, `page_length` and `page_length_menu` set the table page size. |
 | `entryRecord` | Single entry display |
 
 ### Media Components

@@ -286,10 +286,15 @@ For displaying multiple records with rich formatting:
 entryList
 ├── source: table_name
 ├── filter: [conditions]
+├── load_as_table: 1
+├── page_length: 50
+├── page_length_menu: 10,50,100
 └── children:
     └── entryRecord
         └── children: [display components with $variables]
 ```
+
+When `load_as_table` is on and the CSS classes include `dt-bPaginate`, `page_length` is the default rows per page and `page_length_menu` is the dropdown of allowed sizes.
 
 ---
 
