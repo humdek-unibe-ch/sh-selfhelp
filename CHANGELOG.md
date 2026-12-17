@@ -1,3 +1,16 @@
+# v7.15.0 (Work in progress)
+### New Feature
+ - **Image style: open a viewer, download the file, show a caption.**
+   - New fields, all off until a CMS owner turns them on: `open_in_viewer`, `allow_download`, `show_caption`, and `viewer_group`.
+   - With the viewer on, a click opens the image large on the same page. Previous and next, the arrow keys, Escape, the close control, and the backdrop work. Images with the same `viewer_group` are one gallery; an empty group is one gallery per page.
+   - In the viewer, a click on the image shows it at its real pixel size. A second click fits it to the window again. If the real size is larger than the window, the viewer scrolls.
+   - With download on, a link under the image saves the same file. The file name is the title, then the alt text.
+   - With caption on, the title is shown under the image.
+   - `img_src` may now be a page link such as `?file_path=upload/...` or a site path starting with `/`. Before, every value that was not a full URL was loaded from the assets folder, so a survey upload link did not show.
+   - `src`, `alt`, `title`, caption, and the download name are escaped.
+   - Existing image sections keep their current look until the new fields are enabled.
+   - Database change: run `47_update_v7.14.0_v7.15.0.sql`, then clear the cache (Admin → Cache → clear all). Run gulp so the production bundle includes the image viewer script and styles.
+
 # v7.14.1
 ### Bug Fix
  - **Form actions with an apostrophe in a form value did not run.** A form action puts form values into its config (`{{email_body}}` in an e-mail body, a subject, a recipient). An apostrophe in such a value (`1h41'`, `O'Brien`) emptied the whole config, so no job was scheduled. The values are now put into the decoded config as they are: apostrophes, quotes, backslashes and line breaks arrive unchanged.
