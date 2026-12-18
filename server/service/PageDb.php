@@ -996,11 +996,30 @@ class PageDb extends BaseDb
     }
 
     /**
+     * A plain text as HTML with its line breaks, used for `{{name|nl2br}}`.
+     * Entities are decoded first: form values are stored HTML-encoded
+     * (`&#039;`), and escaping them again would show the entity as text.
+     * Everything is then escaped like `|html`; only the `<br>` are markup.
+     *
+     * @param string $value
+     *  The plain text.
+     * @retval string
+     *  Escaped text with `<br>` for each line break.
+     */
+    private function get_text_with_breaks($value)
+    {
+        $text = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return str_replace(array("\r\n", "\r", "\n"), '<br>', $this->get_html_value($text));
+    }
+
+    /**
      * Replace the calculated values. `{{name}}` becomes the value;
      * `{{name|html}}` becomes the value escaped for HTML, for text entered by
      * users that is shown in a field with HTML (e.g. markdown);
      * `{{name|safe_html}}` keeps the formatting of an HTML value (e.g. of a
-     * rich text editor) and removes everything that could run.
+     * rich text editor) and removes everything that could run;
+     * `{{name|nl2br}}` shows a plain text (e.g. of a textarea) in HTML with its
+     * line breaks as `<br>`.
      * @param string or array $field_content
      * The value of the field contetn
      * @param array $calc_formula_values
@@ -1053,7 +1072,7 @@ class PageDb extends BaseDb
         };
         try {
             foreach ($calc_formula_values as $var => $var_value) {
-                foreach (array('html', 'safe_html') as $format) {
+                foreach (array('html', 'safe_html', 'nl2br') as $format) {
                     $html_placeholder = '{{' . $var . '|' . $format . '}}';
                     if (strpos($field_content, $html_placeholder) === false) {
                         continue;
@@ -1061,7 +1080,13 @@ class PageDb extends BaseDb
                     $html_value = is_array($var_value)
                         ? json_encode($var_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
                         : trim($var_value ?? '');
-                    $html_value = $format === 'html' ? $this->get_html_value($html_value) : $this->get_safe_html($html_value);
+                    if ($format === 'html') {
+                        $html_value = $this->get_html_value($html_value);
+                    } else if ($format === 'safe_html') {
+                        $html_value = $this->get_safe_html($html_value);
+                    } else {
+                        $html_value = $this->get_text_with_breaks($html_value);
+                    }
                     if ($escape_controls) {
                         // the field may be JSON text: escape like a JSON string, without the outer quotes
                         $html_value = substr(json_encode($html_value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), 1, -1);

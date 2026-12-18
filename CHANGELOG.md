@@ -16,6 +16,11 @@
    - Changing the page size in the list is kept for the rest of the browser tab session, so leaving the page and coming back restores that choice. A new tab starts from the CMS default.
    - Existing lists keep the previous DataTables menu until these fields are changed.
    - Database change: included in `47_update_v7.14.0_v7.15.0.sql`. If that script already ran before these fields were added, run it again, then clear the cache (Admin → Cache → clear all). Run gulp so the production bundle includes the list script.
+ - **`{{name|nl2br}}`: a plain text with its line breaks in HTML.**
+   - For a textarea value shown in HTML, e.g. in a mail body or a markdown field: every line break becomes `<br>`, everything else is escaped like `|html`.
+   - Stored form values are HTML-encoded (`&#039;`); `|nl2br` decodes them first, so an apostrophe shows as `'` and not as `&#039;`.
+   - Works wherever `|html` works; in JSON fields (SurveyJS, configs) the result is escaped as a JSON string.
+   - Existing placeholders are unchanged. No database change.
 
 # v7.14.1
 ### Bug Fix
