@@ -1,4 +1,4 @@
-# v7.15.0 (Work in progress)
+# v7.15.0
 ### New Feature
  - **Image style: open a viewer, download the file, show a caption.**
    - New fields, all off until a CMS owner turns them on: `open_in_viewer`, `allow_download`, `show_caption`, and `viewer_group`.
